@@ -1,7 +1,10 @@
 import asyncio
+from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
+from telegram import Chat, Message
 
 from autosnab_bot import handlers
 from autosnab_bot.services.price_sources import PriceSource
@@ -49,3 +52,36 @@ def test_switch_to_battery_price_replaces_tire_buttons_and_clears_filter() -> No
     asyncio.run(handlers.set_source(make_update(callback_data='src:drom'), context))
     assert context.user_data == {SEARCH_SOURCE: 'drom'}
     assert keyboard_labels(context.bot.sent[-1]) == ['✅ Все', 'Аккумулятор']
+
+
+def test_selecting_source_updates_the_open_menu() -> None:
+    context = make_context()
+    asyncio.run(handlers.choose_source(make_update('/source'), context))
+    menu = context.bot.sent[0]
+    update = make_update(callback_data='src:inner')
+    update.callback_query.message = Message(
+        message_id=1,
+        date=datetime.now(UTC),
+        chat=Chat(1, 'private'),
+        reply_markup=menu['reply_markup'],
+    )
+    redraw = AsyncMock()
+    update.callback_query.edit_message_text = redraw
+
+    asyncio.run(handlers.set_source(update, context))
+
+    redraw.assert_awaited_once()
+    assert 'Общий прайс' in redraw.call_args.args[0]
+    labels = keyboard_labels(dict(redraw.call_args.kwargs))
+    marked = [label for label in labels if label.startswith('✅ ')]
+    assert marked == ['✅ Общий прайс (не сформирован)']
+    assert '✅ Все' in keyboard_labels(context.bot.sent[-1])
+
+    update.callback_query.message = Message(
+        message_id=1,
+        date=datetime.now(UTC),
+        chat=Chat(1, 'private'),
+        reply_markup=redraw.call_args.kwargs['reply_markup'],
+    )
+    asyncio.run(handlers.set_source(update, context))
+    redraw.assert_awaited_once()

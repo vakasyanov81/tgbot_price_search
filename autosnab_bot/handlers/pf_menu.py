@@ -2,12 +2,12 @@
 
 import asyncio
 from collections.abc import Callable, Coroutine
-from typing import Any
+from typing import Any, cast
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update, User
 from telegram.ext import ContextTypes
 
-from autosnab_bot.handlers import pf_upload
+from autosnab_bot.handlers import drom_menu, pf_upload
 from autosnab_bot.handlers.pf_callbacks import (
     CANCEL_UPLOAD,
     CHOOSE_SUPPLIER,
@@ -21,7 +21,7 @@ from autosnab_bot.services import priceformation
 from autosnab_bot.services.priceformation_cli import README_FILE, is_available
 from autosnab_bot.services.priceformation_output import log_block, update_report
 from autosnab_bot.services.response import send_document, send_response
-from autosnab_bot.services.validate_user import validate_user
+from autosnab_bot.services.validate_user import check_admin, validate_user
 
 type _Action = Callable[[Update, ContextTypes.DEFAULT_TYPE], Coroutine[Any, Any, None]]
 
@@ -36,13 +36,20 @@ MENU = InlineKeyboardMarkup(
 )
 
 
+_ADMIN_MENU = InlineKeyboardMarkup(
+    [*MENU.inline_keyboard, [InlineKeyboardButton(drom_menu.LABEL, callback_data=drom_menu.OPEN)]]
+)
+
+
 @validate_user
 async def priceformation_menu(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not is_available():
         not_found = 'Сабмодуль priceformation не найден. Выполните <code>git submodule update --init</code>'
         await send_response(update, context, response=not_found)
         return
-    await send_response(update, context, response='Формирование прайсов:', keyboard=MENU)
+    user_id = cast(User, update.effective_user).id
+    keyboard = _ADMIN_MENU if check_admin(user_id) else MENU
+    await send_response(update, context, response='Формирование прайсов:', keyboard=keyboard)
 
 
 @validate_user
@@ -51,6 +58,9 @@ async def priceformation_action(update: Update, context: ContextTypes.DEFAULT_TY
     if query is None or query.data is None:
         return
     await query.answer()
+    if drom_menu.is_selection(query.data):
+        await drom_menu.send_selection(update, context)
+        return
     if query.data.startswith(SUPPLIER_PREFIX):
         await pf_upload.wait_supplier_files(update, context, query.data.removeprefix(SUPPLIER_PREFIX))
         return
@@ -83,6 +93,7 @@ async def _update_all(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 # Кнопки, которые только читают или показывают.
 _ACTIONS: dict[str, _Action] = {
     SHOW_HELP: _show_help,
+    drom_menu.OPEN: drom_menu.show_menu,
     CHOOSE_SUPPLIER: pf_upload.choose_supplier,
     CANCEL_UPLOAD: pf_upload.cancel_upload,
 }

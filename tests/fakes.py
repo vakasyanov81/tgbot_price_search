@@ -70,7 +70,7 @@ def make_update(
 ) -> Any:
     message = SimpleNamespace(text=text, message_id=message_id, document=document)
     has_message = text is not None or document is not None
-    query = SimpleNamespace(data=callback_data, answer=answer_callback) if callback_data else None
+    query = SimpleNamespace(data=callback_data, answer=answer_callback, message=None) if callback_data else None
     return SimpleNamespace(
         effective_user=SimpleNamespace(id=user_id),
         effective_chat=SimpleNamespace(id=ALLOWED_USER),

@@ -55,3 +55,15 @@ def _json_error(output: str) -> str:
     if isinstance(error, dict):
         error = error.get('message') or error.get('kind')
     return str(error) if error else ''
+
+
+def drom_report(outcome: CommandResult) -> str:
+    """Показать статусы отдельных писем, в том числе при частичном сбое."""
+    try:
+        payload = outcome.json()
+    except ValueError:
+        payload = None
+    deliveries = payload.get('deliveries') if isinstance(payload, dict) else None
+    if isinstance(deliveries, list) and deliveries:
+        return '\n'.join(html.escape(delivery['message']) for delivery in deliveries)
+    return html.escape(error_text(outcome.output))
