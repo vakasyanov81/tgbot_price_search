@@ -68,6 +68,13 @@ uv run python -m autosnab_bot
 
 Одновременно выполняется только одна команда. Логины, пароли и токены для API и почты priceformation берёт из своего файла `priceformation/.env` (см. `priceformation/.env.example`), а настройки поставщиков из `priceformation/parse_config`. Зависимости сабмодуля uv поставит сам при первом запуске.
 
+### Отправка прайсов на Дром
+
+Администратор выбирает в `/pf` пункт «Отправить прайс на дром», затем автошины,
+аккумуляторы или оба прайса. Бот вызывает
+`priceformation send_drom_prices <tire|akb|all> --json` и показывает статус
+каждого письма. Настройки SMTP задаются в `.env` сабмодуля `priceformation`.
+
 ## Поиск
 
 Бот ищет по прайсам, которые формирует priceformation в `priceformation/file_prices/result`. Берётся самый свежий файл (по дате в имени) выбранного прайса:
