@@ -58,7 +58,7 @@ async def export_logs(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
 
 async def _restart(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await send_response(update, context, response='Перезапускаю сервис…')
+    await send_response(update, context, response='Перезапускаю бота…')
     outcome = await restart_service()
     await send_response(update, context, response=_report([outcome]))
 

@@ -1,4 +1,4 @@
-"""Обновление бота: git pull с субмодулями и перезапуск systemd-сервиса (как `just service-restart`)."""
+"""Обновление бота: git pull с субмодулями и перезапуск тем же способом, которым бот запущен."""
 
 import asyncio
 from asyncio.subprocess import PIPE, STDOUT
@@ -7,11 +7,12 @@ from dataclasses import dataclass
 from autosnab_bot import config
 
 REPO_DIR = config.BASE_DIR.parent
+BOT_PID = REPO_DIR / 'bot.pid'
 SERVICE_NAME = 'autosnab-bot.service'
 GIT_PULL: tuple[str, ...] = ('git', 'pull', '--ff-only')
 GIT_SUBMODULES: tuple[str, ...] = ('git', 'submodule', 'update', '--init', '--recursive')
 # systemd-run выносит перезапуск в отдельный юнит: иначе systemctl наследует cgroup бота и гибнет вместе с ним
-RESTART_COMMAND: tuple[str, ...] = (
+SYSTEMD_RESTART: tuple[str, ...] = (
     'systemd-run',
     '--user',
     '--collect',
@@ -20,6 +21,16 @@ RESTART_COMMAND: tuple[str, ...] = (
     '--user',
     'restart',
     SERVICE_NAME,
+)
+# Запуск через `just start` (nohup): перезапускаем detached-хелпером, иначе `just stop`
+# убьёт процесс, который сам же должен выполнить `just start`.
+# Внешний bash сразу завершается, поэтому хелпер переходит к init и не попадает под
+# `pkill -TERM -P <pid бота>` из рецепта stop.
+RESTART_DELAY = 3
+JUST_RESTART: tuple[str, ...] = (
+    'bash',
+    '-c',
+    f'nohup setsid bash -c "sleep {RESTART_DELAY}; exec just restart" >> bot.log 2>&1 < /dev/null &',
 )
 
 
@@ -45,4 +56,12 @@ async def update_code() -> list[StepResult]:
 
 
 async def restart_service() -> StepResult:
-    return await _run(RESTART_COMMAND)
+    if config.UNDER_SYSTEMD:
+        return await _run(SYSTEMD_RESTART)
+    if BOT_PID.is_file():
+        return await _run(JUST_RESTART)
+    return StepResult(
+        'restart',
+        ok=False,
+        output='Бот запущен не через just и не как systemd-сервис: перезапустите его вручную',
+    )
