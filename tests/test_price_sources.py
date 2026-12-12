@@ -11,7 +11,6 @@ RESULT_FILES = (
     'price_drom_akb_2026-10-20.xlsx',
     'price_drom_tire_2026-10-19.xlsx',
     'price_drom_tire_2026-10-20.xlsx',
-    'price_drom_2026-10-21.xlsx',
     'doubles_2026-10-20.xlsx',
     'price_drom_akb_2026-10-21.xlsx.part',
 )
@@ -40,6 +39,18 @@ def test_latest_file_per_source(result_dir: Path, key: str, expected: str | None
 
 def test_latest_file_without_result_dir(tmp_path: Path) -> None:
     assert DEFAULT_SOURCE.latest_file(tmp_path / 'missing') is None
+
+
+def test_drom_picks_latest_tire_price_across_file_names(result_dir: Path) -> None:
+    source = SOURCES_BY_KEY['drom_tire']
+    legacy_price = result_dir / 'price_drom_2026-10-21.xlsx'
+    legacy_price.touch()
+    assert source.latest_file(result_dir) == legacy_price
+
+    newer_tire_price = result_dir / 'price_drom_tire_2026-10-22.xlsx'
+    newer_tire_price.touch()
+    (result_dir / 'price_drom_akb_2026-10-23.xlsx').touch()
+    assert source.latest_file(result_dir) == newer_tire_price
 
 
 def test_get_source_defaults_to_drom() -> None:
