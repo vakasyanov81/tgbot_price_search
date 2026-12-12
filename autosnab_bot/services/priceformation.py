@@ -54,3 +54,9 @@ async def load_supplier_prices(supplier_id: str, sources: list[Path]) -> Command
 
 def is_supplier_file(file_name: str | None) -> bool:
     return file_name is not None and Path(file_name).suffix.lower() in SUPPLIER_FILE_EXTENSIONS
+
+
+async def send_drom_prices(selection: str) -> CommandResult:
+    """Прочитать и отправить прайсы, пока их не перезаписывает другая команда бота."""
+    async with _lock:
+        return await run_command('send_drom_prices', selection, '--json')

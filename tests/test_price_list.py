@@ -1,6 +1,6 @@
 from pathlib import Path
 
-import pytest
+from openpyxl import load_workbook
 
 from autosnab_bot.services.price_list import PriceInfo, PriceListDataLoader
 from autosnab_bot.services.price_search import PriceListSearch
@@ -25,11 +25,10 @@ def test_reads_columns_by_header_drom(tmp_path: Path) -> None:
     assert loader.get_price_list() == {KAMA_KEY: [expected]}
 
 
-@pytest.mark.parametrize('sheet', ['price', 'Шины и диски'])
-def test_reads_supplier_and_purchase_inner(tmp_path: Path, sheet: str) -> None:
+def test_reads_supplier_and_purchase_inner(tmp_path: Path) -> None:
     priced = (TIRE, KAMA_TITLE, 4000, 5000, 4, POSHK)
     rows = [INNER_HEADER, priced, (TIRE, None, 1, 2, 3, POSHK)]
-    loader = PriceListDataLoader(write_price(tmp_path / 'inner.xlsx', rows, sheet=sheet))
+    loader = PriceListDataLoader(write_price(tmp_path / 'inner.xlsx', rows))
     assert loader.load_price() is True
     expected = PriceInfo('5000.0', '4000.0', '4.0', 1, POSHK, TIRE, KAMA_TITLE)
     assert loader.get_price_list() == {KAMA_KEY: [expected]}
@@ -59,14 +58,35 @@ def test_rejects_empty_sheet_and_missing_file(tmp_path: Path) -> None:
     assert PriceListDataLoader(tmp_path / 'missing.xlsx').load_price() is False
 
 
-def test_ignores_battery_only_price(tmp_path: Path) -> None:
-    path = write_price(tmp_path / 'inner.xlsx', [('Номенклатура',), ('АКБ',)], sheet='Аккумуляторы')
-    assert PriceListDataLoader(path).load_price() is False
-
-
 def test_result_keeps_original_case(tmp_path: Path) -> None:
     title = 'Kama 185/65R15 Breeze 88T'
     path = write_price(tmp_path / 'drom.xlsx', [DROM_HEADER, drom_row(title)])
     found = PriceListSearch(PriceListDataLoader(path)).search('KAMA 185/65r15')
     assert list(found) == [title.lower()]
-    assert prepare_search_result(found) == f'1. {title} - 5000Руб. 4 шт.'
+    assert prepare_search_result(found) == f'1. {title} - 5000р 4 шт.'
+
+
+def test_reads_drom_batteries_sheet(tmp_path: Path) -> None:
+    path = write_price(tmp_path / 'akb.xlsx', [DROM_HEADER, drom_row(KAMA_TITLE)], sheet='Аккумуляторы')
+    loader = PriceListDataLoader(path)
+    assert loader.load_price() is True
+    assert loader.get_price_list()[KAMA_KEY][0].price == '5000.0'
+
+
+def test_reads_all_product_sheets_with_battery_headers(tmp_path: Path) -> None:
+    path = write_price(
+        tmp_path / 'inner.xlsx', [INNER_HEADER, (TIRE, KAMA_TITLE, 4000, 5000, 4, POSHK)], sheet='Шины и диски'
+    )
+    workbook = load_workbook(path)
+    worksheet = workbook.create_sheet('Аккумуляторы')
+    worksheet.append(['Название', 'Цена продажи', 'Закупочная цена', 'Остаток', 'Поставщик'])
+    worksheet.append(['АКБ 255', 6000, 4500, 2, POSHK])
+    workbook.create_sheet('Примечания').append(['Комментарий'])
+    workbook.create_sheet('Пустой')
+    workbook.save(path)
+    loader = PriceListDataLoader(path)
+    assert loader.load_price() is True
+    prices = loader.get_price_list()
+    assert prices[KAMA_KEY][0].price == '5000.0'
+    expected = PriceInfo('6000.0', '4500.0', '2.0', 1, POSHK, 'Аккумулятор', 'АКБ 255')
+    assert prices['акб 255'][0] == expected
