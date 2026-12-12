@@ -25,7 +25,11 @@ def test_get_suppliers_error(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_get_product_types(monkeypatch: pytest.MonkeyPatch) -> None:
-    stub_run(monkeypatch, CommandResult(0, '{"ok": true, "types": ["Диск"]}'))
+    async def run_command(*args: str) -> CommandResult:
+        assert args == ('get_product_types', 'tire')
+        return CommandResult(0, '{"ok": true, "types": ["Диск"]}')
+
+    monkeypatch.setattr(priceformation_reference, 'run_command', run_command)
     assert asyncio.run(priceformation_reference.get_product_types()) == ['Диск']
 
 

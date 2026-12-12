@@ -17,7 +17,7 @@ async def get_suppliers() -> dict[str, str]:
 
 async def get_product_types() -> list[str]:
     """Типы товара, которые priceformation ставит в колонку «Тип товара» прайсов."""
-    command_result = await run_command(GET_PRODUCT_TYPES)
+    command_result = await run_command(GET_PRODUCT_TYPES, 'tire')
     payload = command_result.json() if command_result.ok else None
     types = payload.get('types') if isinstance(payload, dict) else None
     if not isinstance(types, list):

@@ -35,6 +35,17 @@ def test_latest_file_without_result_dir(tmp_path: Path) -> None:
     assert DEFAULT_SOURCE.latest_file(tmp_path / 'missing') is None
 
 
+def test_drom_picks_latest_tire_price_across_file_names(result_dir: Path) -> None:
+    older_tire_price = result_dir / 'price_drom_tire_2026-10-19.xlsx'
+    older_tire_price.touch()
+    assert DEFAULT_SOURCE.latest_file(result_dir) == result_dir / 'price_drom_2026-10-20.xlsx'
+
+    newer_tire_price = result_dir / 'price_drom_tire_2026-10-21.xlsx'
+    newer_tire_price.touch()
+    (result_dir / 'price_drom_akb_2026-10-22.xlsx').touch()
+    assert DEFAULT_SOURCE.latest_file(result_dir) == newer_tire_price
+
+
 def test_get_source_defaults_to_drom() -> None:
     assert DEFAULT_SOURCE.key == 'drom'
     assert get_source(None) is DEFAULT_SOURCE

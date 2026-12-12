@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from autosnab_bot.services.price_list import PriceInfo, PriceListDataLoader
 from autosnab_bot.services.price_search import PriceListSearch
 from autosnab_bot.services.search_format import prepare_search_result
@@ -23,10 +25,11 @@ def test_reads_columns_by_header_drom(tmp_path: Path) -> None:
     assert loader.get_price_list() == {KAMA_KEY: [expected]}
 
 
-def test_reads_supplier_and_purchase_inner(tmp_path: Path) -> None:
+@pytest.mark.parametrize('sheet', ['price', 'Шины и диски'])
+def test_reads_supplier_and_purchase_inner(tmp_path: Path, sheet: str) -> None:
     priced = (TIRE, KAMA_TITLE, 4000, 5000, 4, POSHK)
     rows = [INNER_HEADER, priced, (TIRE, None, 1, 2, 3, POSHK)]
-    loader = PriceListDataLoader(write_price(tmp_path / 'inner.xlsx', rows))
+    loader = PriceListDataLoader(write_price(tmp_path / 'inner.xlsx', rows, sheet=sheet))
     assert loader.load_price() is True
     expected = PriceInfo('5000.0', '4000.0', '4.0', 1, POSHK, TIRE, KAMA_TITLE)
     assert loader.get_price_list() == {KAMA_KEY: [expected]}
@@ -54,6 +57,11 @@ def test_rejects_file_without_title_column(tmp_path: Path) -> None:
 def test_rejects_empty_sheet_and_missing_file(tmp_path: Path) -> None:
     assert PriceListDataLoader(write_price(tmp_path / 'empty.xlsx', [])).load_price() is False
     assert PriceListDataLoader(tmp_path / 'missing.xlsx').load_price() is False
+
+
+def test_ignores_battery_only_price(tmp_path: Path) -> None:
+    path = write_price(tmp_path / 'inner.xlsx', [('Номенклатура',), ('АКБ',)], sheet='Аккумуляторы')
+    assert PriceListDataLoader(path).load_price() is False
 
 
 def test_result_keeps_original_case(tmp_path: Path) -> None:

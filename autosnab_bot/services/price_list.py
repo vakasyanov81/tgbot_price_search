@@ -5,6 +5,7 @@ from typing import NamedTuple
 from python_calamine import CalamineWorkbook
 
 SHEET_NAME = 'price'
+TIRE_SHEET_NAME = 'Шины и диски'
 # Колонки ищутся по заголовку: у шаблонов priceformation (Дром, общий, полный) разный набор и порядок колонок.
 TITLE_HEADER = 'Номенклатура'
 PRICE_SELLING_HEADER = 'Цена'
@@ -71,8 +72,11 @@ class PriceListDataLoader:
         if not self.path.exists():
             return []
         workbook = CalamineWorkbook.from_path(str(self.path))
-        rows: Sequence[Sequence[object]] = workbook.get_sheet_by_name(SHEET_NAME).to_python()
-        return rows
+        for sheet_name in (TIRE_SHEET_NAME, SHEET_NAME):
+            if sheet_name in workbook.sheet_names:
+                rows: Sequence[Sequence[object]] = workbook.get_sheet_by_name(sheet_name).to_python()
+                return rows
+        return []
 
     def _add_row(self, columns: _Columns, row: Sequence[object], row_id: int) -> None:
         title = columns.cell(row, TITLE_HEADER).strip()
