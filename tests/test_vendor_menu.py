@@ -1,5 +1,6 @@
 import asyncio
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -11,6 +12,13 @@ VENDORS = [
     priceformation_vendors.Vendor('poshk', 'Пошк', True),
     priceformation_vendors.Vendor('mim', 'МИМ', False),
 ]
+
+
+@pytest.fixture
+def toggle_vendor(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
+    toggle = AsyncMock(return_value=priceformation_vendors.Vendor('mim', 'МИМ', True))
+    monkeypatch.setattr(priceformation_vendors, 'toggle_vendor', toggle)
+    return toggle
 
 
 def _callback_update(callback_data: str) -> tuple[Any, list[Any]]:
@@ -74,23 +82,18 @@ def test_show_vendors_denies_non_admin(monkeypatch: pytest.MonkeyPatch) -> None:
     assert 'только администраторам' in context.bot.texts[0]
 
 
-def test_switch_vendor_toggles_folder_and_redraws_list(monkeypatch: pytest.MonkeyPatch) -> None:
-    toggled: list[str] = []
-
-    async def toggle_vendor(folder: str) -> priceformation_vendors.Vendor:
-        toggled.append(folder)
-        return priceformation_vendors.Vendor(folder, 'МИМ', True)
-
+def test_switch_vendor_toggles_folder_and_redraws_list(
+    toggle_vendor: AsyncMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
     async def get_vendors() -> list[priceformation_vendors.Vendor]:
         return [priceformation_vendors.Vendor('poshk', 'Пошк', True), priceformation_vendors.Vendor('mim', 'МИМ', True)]
 
-    monkeypatch.setattr(priceformation_vendors, 'toggle_vendor', toggle_vendor)
     monkeypatch.setattr(priceformation_vendors, 'get_vendors', get_vendors)
     update, redrawn = _callback_update('script_vendor:mim')
     context = make_context()
     asyncio.run(vendor_menu.switch_vendor(update, context))
 
-    assert toggled == ['mim']
+    toggle_vendor.assert_awaited_once_with('mim')
     assert context.bot.sent == []
     labels = [button.text for row in redrawn[0].inline_keyboard for button in row]
     assert labels == ['[✅] Пошк', '[✅] МИМ']
@@ -110,20 +113,13 @@ def test_switch_vendor_reports_cli_error_and_keeps_list(monkeypatch: pytest.Monk
     assert redrawn == []
 
 
-def test_switch_vendor_denies_non_admin(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_switch_vendor_denies_non_admin(toggle_vendor: AsyncMock, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(validate_user, 'ADMIN_USER_IDS', frozenset())
-    calls: list[str] = []
-
-    async def toggle_vendor(folder: str) -> priceformation_vendors.Vendor:
-        calls.append(folder)
-        return priceformation_vendors.Vendor(folder, 'МИМ', True)
-
-    monkeypatch.setattr(priceformation_vendors, 'toggle_vendor', toggle_vendor)
     update, _ = _callback_update('script_vendor:mim')
     context = make_context()
     asyncio.run(vendor_menu.switch_vendor(update, context))
 
-    assert calls == []
+    toggle_vendor.assert_not_awaited()
     assert 'только администраторам' in context.bot.texts[0]
 
 
@@ -135,16 +131,9 @@ def test_vendor_menu_ignores_message_without_callback(monkeypatch: pytest.Monkey
     assert context.bot.sent == []
 
 
-def test_switch_vendor_ignores_message_without_callback(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: list[str] = []
-
-    async def toggle_vendor(folder: str) -> priceformation_vendors.Vendor:
-        calls.append(folder)
-        return priceformation_vendors.Vendor(folder, 'МИМ', True)
-
-    monkeypatch.setattr(priceformation_vendors, 'toggle_vendor', toggle_vendor)
+def test_switch_vendor_ignores_message_without_callback(toggle_vendor: AsyncMock) -> None:
     context = make_context()
     asyncio.run(vendor_menu.switch_vendor(make_update('/script_manager'), context))
 
-    assert calls == []
+    toggle_vendor.assert_not_awaited()
     assert context.bot.sent == []

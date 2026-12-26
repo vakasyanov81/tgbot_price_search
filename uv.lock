@@ -101,6 +101,7 @@ dependencies = [
 dev = [
     { name = "bandit" },
     { name = "black" },
+    { name = "filelock" },
     { name = "import-linter" },
     { name = "mypy" },
     { name = "openpyxl" },
@@ -123,6 +124,7 @@ requires-dist = [
 dev = [
     { name = "bandit", specifier = "==1.9.4" },
     { name = "black", specifier = "==26.10.1" },
+    { name = "filelock", specifier = "==4.5.1" },
     { name = "import-linter", specifier = ">=2.15" },
     { name = "mypy", specifier = "==2.4.0" },
     { name = "openpyxl", specifier = "==3.1.5" },

@@ -1,5 +1,6 @@
 """Фейки Telegram для тестов обработчиков: бот, обновление и контекст."""
 
+import asyncio
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -99,3 +100,12 @@ def keyboard_labels(message: dict[str, Any]) -> list[str]:
     markup = message['reply_markup']
     rows = getattr(markup, 'keyboard', None) or markup.inline_keyboard
     return [button.text for row in rows for button in row]
+
+
+def press_pf_button(callback_data: str) -> list[str]:
+    from autosnab_bot.handlers import pf_menu
+
+    context = make_context()
+    asyncio.run(pf_menu.priceformation_action(make_update(callback_data=callback_data), context))
+    bot: FakeBot = context.bot
+    return [*bot.texts, *bot.documents]

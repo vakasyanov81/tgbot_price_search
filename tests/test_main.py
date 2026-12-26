@@ -2,6 +2,7 @@ import asyncio
 from typing import Any
 
 import pytest
+from telegram.ext import CommandHandler
 
 from autosnab_bot import __main__ as bot_main
 from autosnab_bot import config, handlers
@@ -49,7 +50,16 @@ def test_main_registers_handlers(monkeypatch: pytest.MonkeyPatch) -> None:
     bot_main.main()
     application = FakeBuilder.application
     assert application.polling
-    assert len(application.handlers) == len(bot_main.COMMAND_HANDLERS) + 8
+    registered = [entry for entry in application.handlers if isinstance(entry, CommandHandler)]
+    commands = [(entry.commands, entry.callback) for entry in registered]
+    assert commands == [
+        (frozenset(('start',)), handlers.start),
+        (frozenset(('help',)), handlers.help_),
+        (frozenset(('pf',)), handlers.priceformation_menu),
+        (frozenset(('source',)), handlers.choose_source),
+        (frozenset(('script_manager',)), handlers.script_manager),
+    ]
+    assert len(application.handlers) == len(commands) + 8
     assert application.error_handlers == [handlers.on_error]
 
 

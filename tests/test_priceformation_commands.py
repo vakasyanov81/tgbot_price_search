@@ -7,6 +7,7 @@ import pytest
 from autosnab_bot.services import priceformation
 from autosnab_bot.services.priceformation_cli import CommandResult
 
+FAILED = CommandResult(1, 'Ошибка')
 OK = CommandResult(0, '{"ok": true}')
 
 
@@ -16,6 +17,8 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, ...]]:
     async def run_command(*args: str) -> CommandResult:
         assert priceformation.is_busy()
         calls.append(args)
+        if args[0] == 'four_tochki_load_api_data':
+            return FAILED
         return OK
 
     monkeypatch.setattr(priceformation, 'run_command', run_command)
@@ -30,11 +33,21 @@ def test_make_price(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     assert not priceformation.is_busy()
 
 
-def test_update_all_runs_every_source(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_update_all_continues_after_supplier_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = recorder(monkeypatch)
     outcomes = asyncio.run(priceformation.update_all_prices())
-    assert list(outcomes) == list(priceformation.UPDATE_COMMANDS.values())
-    assert [call[0] for call in calls] == list(priceformation.UPDATE_COMMANDS)
+    assert calls == [
+        ('zapaska_load_api_data', '--json'),
+        ('four_tochki_load_api_data', '--json'),
+        ('mim_load_api_data', '--json'),
+        ('fetch_mail_prices', '--json'),
+    ]
+    assert outcomes == {
+        'Запаска (API)': OK,
+        'Форточки (API)': FAILED,
+        'МИМ (API)': OK,
+        'почта': OK,
+    }
 
 
 def test_load_supplier_prices(monkeypatch: pytest.MonkeyPatch) -> None:
