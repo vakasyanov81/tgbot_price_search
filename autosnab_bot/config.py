@@ -7,6 +7,9 @@ load_dotenv()
 
 
 BASE_DIR = Path(__file__).resolve().parent
+# systemd выставляет INVOCATION_ID только процессам своих юнитов: по нему бот понимает,
+# чем перезапускаться — `systemctl --user restart` или через `just` (запуск nohup из justfile).
+UNDER_SYSTEMD = bool(os.getenv('INVOCATION_ID'))
 # Состояние бота между перезапусками: выбранный прайс для поиска и т.п.
 STATE_FILE = BASE_DIR / 'bot_state.pickle'
 TELEGRAM_BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN', '')

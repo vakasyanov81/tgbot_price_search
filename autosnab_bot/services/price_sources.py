@@ -15,7 +15,7 @@ from autosnab_bot.services.priceformation_cli import RESULT_DIR
 class PriceSource:
     key: str
     title: str
-    # Имя файла шаблона priceformation с датой формирования: price_drom_akb_2026-11-17.xlsx.
+    # Имя файла шаблона priceformation с датой в конце: price_drom_akb_2026-11-17.xlsx.
     file_pattern: re.Pattern[str]
     # Как получить прайс, если его ещё нет (HTML).
     how_to_make: str
@@ -28,7 +28,7 @@ class PriceSource:
         if not folder.is_dir():
             return None
         files = [path for path in folder.iterdir() if self._matches(path)]
-        return max(files, key=lambda path: path.name, default=None)
+        return max(files, key=_file_order, default=None)
 
     def _matches(self, path: Path) -> bool:
         return path.is_file() and self.file_pattern.fullmatch(path.name) is not None
@@ -38,6 +38,12 @@ SHEET_KEY_LENGTH = 16
 _DATE = r'\d{4}-\d{2}-\d{2}'
 _VIA_PF = 'Сформируйте его через /pf → «Сформировать общий прайс»'
 
+
+def _file_order(path: Path) -> tuple[str, str]:
+    date = path.stem.rsplit('_', 1)[-1]
+    return date, path.name
+
+
 SOURCES = (
     PriceSource(
         'drom',
@@ -46,7 +52,7 @@ SOURCES = (
         _VIA_PF,
         product_groups=(reference.AKB,),
     ),
-    PriceSource('drom_tire', 'Прайс для Дрома (шины)', re.compile(rf'price_drom_tire_{_DATE}\.xlsx'), _VIA_PF),
+    PriceSource('drom_tire', 'Прайс для Дрома (шины)', re.compile(rf'price_drom_(?:tire_)?{_DATE}\.xlsx'), _VIA_PF),
     PriceSource(
         'inner',
         'Общий прайс',
